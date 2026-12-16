@@ -1,0 +1,7 @@
+services:
+  app:
+    image: ghcr.io/rompglyder/tp-ci-cd-fastapi:${IMAGE_TAG:-latest}
+    container_name: fastapi-app
+    restart: unless-stopped
+    ports:
+      - "80:8000"

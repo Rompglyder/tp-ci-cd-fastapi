@@ -1,0 +1,58 @@
+---
+- name: Provisionner la VM de production FastAPI
+  hosts: all
+  become: true
+  gather_facts: false
+  vars:
+    app_dir: /opt/app
+    compose_version: v2.32.4
+
+  tasks:
+    - name: Installer docker.io et les outils necessaires
+      ansible.builtin.apt:
+        name:
+          - docker.io
+          - ca-certificates
+          - curl
+        state: present
+        update_cache: true
+
+    - name: Creer le dossier des plugins Docker CLI
+      ansible.builtin.file:
+        path: /usr/local/lib/docker/cli-plugins
+        state: directory
+        mode: "0755"
+
+    - name: Telecharger le plugin docker compose
+      ansible.builtin.get_url:
+        url: "https://github.com/docker/compose/releases/download/{{ compose_version }}/docker-compose-linux-x86_64"
+        dest: /usr/local/lib/docker/cli-plugins/docker-compose
+        mode: "0755"
+
+    - name: Activer et demarrer Docker
+      ansible.builtin.systemd:
+        name: docker
+        enabled: true
+        state: started
+
+    - name: Ajouter azureuser au groupe docker
+      ansible.builtin.user:
+        name: azureuser
+        groups: docker
+        append: true
+
+    - name: Creer le dossier de l application
+      ansible.builtin.file:
+        path: "{{ app_dir }}"
+        state: directory
+        owner: azureuser
+        group: azureuser
+        mode: "0755"
+
+    - name: Deployer le fichier docker-compose.yml
+      ansible.builtin.template:
+        src: templates/docker-compose.yml.j2
+        dest: "{{ app_dir }}/docker-compose.yml"
+        owner: azureuser
+        group: azureuser
+        mode: "0644"

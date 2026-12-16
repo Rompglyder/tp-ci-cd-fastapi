@@ -1,0 +1,101 @@
+name: CI/CD FastAPI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE: ghcr.io/rompglyder/tp-ci-cd-fastapi
+
+jobs:
+  test:
+    name: Tests unitaires et integration
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Installer les dependances
+        run: pip install -r requirements-dev.txt
+
+      - name: Lancer pytest
+        run: pytest -v
+
+  build-and-push:
+    name: Build et push image Docker
+    needs: test
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build et push sur GHCR
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:latest
+            ${{ env.IMAGE }}:${{ github.sha }}
+
+      - name: Exporter l image pour le deploiement
+        run: |
+          docker pull "$IMAGE:${{ github.sha }}"
+          docker save "$IMAGE:${{ github.sha }}" | gzip > image.tar.gz
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: docker-image
+          path: image.tar.gz
+          retention-days: 1
+
+  deploy:
+    name: Deploiement sur la VM de production
+    needs: build-and-push
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: docker-image
+
+      - name: Configurer SSH
+        env:
+          VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
+          VM_HOST: ${{ secrets.VM_HOST }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$VM_SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -H "$VM_HOST" > ~/.ssh/known_hosts
+
+      - name: Charger l image et redemarrer l application
+        env:
+          VM_HOST: ${{ secrets.VM_HOST }}
+          VM_USER: ${{ secrets.VM_USER }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          gzip -dc image.tar.gz | ssh -i ~/.ssh/id_ed25519 "$VM_USER@$VM_HOST" 'docker load'
+          ssh -i ~/.ssh/id_ed25519 "$VM_USER@$VM_HOST" "cd /opt/app && echo IMAGE_TAG=${IMAGE_TAG} > .env && docker compose up -d --remove-orphans"
+          ssh -i ~/.ssh/id_ed25519 "$VM_USER@$VM_HOST" "docker ps --format 'table {{.Names}}\t{{.Image}}\t{{.Status}}'"
+
+      - name: Verifier l application exposee
+        env:
+          VM_HOST: ${{ secrets.VM_HOST }}
+        run: curl -fsS --retry 10 --retry-delay 3 "http://${VM_HOST}/health" && curl -fsS "http://${VM_HOST}/"
