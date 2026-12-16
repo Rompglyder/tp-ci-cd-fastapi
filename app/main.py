@@ -17,4 +17,4 @@ def health():
 
 @app.get("/add")
 def add(a: int = Query(...), b: int = Query(...)):
-    return {"a": a, "b": b, "result": a - b}
+    return {"a": a, "b": b, "result": a + b}
