@@ -1,4 +1,4 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Query
 
 APP_VERSION = "1.0.0"
 
@@ -13,3 +13,8 @@ def read_root():
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+
+@app.get("/add")
+def add(a: int = Query(...), b: int = Query(...)):
+    return {"a": a, "b": b, "result": a + b}
