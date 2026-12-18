@@ -25,7 +25,7 @@ def test_add():
     assert response.json()["result"] == 5
 
 def test_direct():
-    response = client.get("/")
+    response = client.get("/direct")
     assert response.status_code == 200
     payload = response.json()
     assert payload["message"] == "ca marche pas"
