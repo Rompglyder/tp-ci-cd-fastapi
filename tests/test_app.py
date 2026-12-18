@@ -23,3 +23,9 @@ def test_add():
     response = client.get("/add", params={"a": 2, "b": 3})
     assert response.status_code == 200
     assert response.json()["result"] == 5
+
+def test_direct():
+    response = client.get("/direct")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["message"] == "Preuve en direct"
