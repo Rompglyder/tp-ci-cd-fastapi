@@ -29,3 +29,9 @@ def test_direct():
     assert response.status_code == 200
     payload = response.json()
     assert payload["message"] == "Preuve en direct"
+
+def test_test():
+    response = client.get("/direct")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["message"] == "Test echoué"
