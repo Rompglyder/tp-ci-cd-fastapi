@@ -22,3 +22,7 @@ def add(a: int = Query(...), b: int = Query(...)):
 @app.get("/direct")
 def direct():
     return{"message": "Preuve en direct"}
+
+@app.get("/test")
+def direct():
+    return{"message": "test reussi"}
