@@ -31,7 +31,7 @@ def test_direct():
     assert payload["message"] == "Preuve en direct"
 
 def test_test():
-    response = client.get("/direct")
+    response = client.get("/test")
     assert response.status_code == 200
     payload = response.json()
-    assert payload["message"] == "Test echoué"
+    assert payload["message"] == "test reussi"
